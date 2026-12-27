@@ -2,8 +2,6 @@
 
 A GitHub Actions workflow that deploys [Exwave Functions](https://www.exwave.net/docs/functions/) each time you push.
 
-**This repository is not ready to use: there is no `v1` yet.**
-
 ## Set it up
 
 In your repository, run:
