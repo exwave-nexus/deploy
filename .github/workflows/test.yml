@@ -1,0 +1,32 @@
+# Runs the real workflow on three projects, against a stand-in for Exwave.
+name: Test
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  small:
+    uses: ./.github/workflows/functions.yml
+    with:
+      game: 11111111-1111-4111-8111-111111111111
+      functions: tests/small/functions
+      build: tests/start-fake-api.sh
+  monorepo:
+    uses: ./.github/workflows/functions.yml
+    with:
+      game: 22222222-2222-4222-8222-222222222222
+      functions: tests/monorepo/apps/backend/functions
+      directory: tests/monorepo/apps/backend
+      install: bun install --frozen-lockfile
+      build: ../../../start-fake-api.sh
+  pnpm:
+    uses: ./.github/workflows/functions.yml
+    with:
+      game: 33333333-3333-4333-8333-333333333333
+      functions: tests/pnpm/functions
+      directory: tests/pnpm
+      install: pnpm install --frozen-lockfile
+      build: ../start-fake-api.sh
