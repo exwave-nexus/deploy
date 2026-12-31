@@ -1,0 +1,7 @@
+game = "small"
+
+[functions]
+folder = "functions"
+
+[assets]
+folders = ["Art"]

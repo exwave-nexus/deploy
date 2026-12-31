@@ -1,8 +1,8 @@
-# Builds the Exwave Functions of one game and deploys the ones that changed.
+# Deploys a game's Exwave Functions and files to the environment that follows this branch.
 #
-# A game's repository calls this file from a small workflow that
-# `exwave functions ci setup` writes. See README.md.
-name: Exwave Functions
+# A game's repository calls this file from a small workflow that `exwave ci setup` writes.
+# See README.md.
+name: Exwave deploy
 on:
   workflow_call:
     inputs:
@@ -10,10 +10,10 @@ on:
         description: The game's ID.
         type: string
         required: true
-      functions:
-        description: The functions folder, from the top of the repository.
+      project:
+        description: The folder with exwave.toml, from the top of the repository.
         type: string
-        default: functions
+        default: "."
       directory:
         description: The folder where the commands run, from the top of the repository.
         type: string
@@ -33,7 +33,7 @@ on:
       timeout:
         description: The limit, in minutes.
         type: number
-        default: 5
+        default: 15
 permissions:
   contents: read
   id-token: write # the signed message that Exwave checks instead of a key
@@ -42,27 +42,34 @@ jobs:
     name: Deploy
     runs-on: ${{ inputs.runner }}
     timeout-minutes: ${{ inputs.timeout }}
-    # One deploy at a time for each game: an older push never replaces a newer one.
+    # A push that deletes a branch has no code to deploy.
+    if: ${{ !github.event.deleted }}
+    # One deploy at a time for each branch: an older push never replaces a newer one.
     concurrency:
-      group: exwave-functions-${{ inputs.game }}
+      group: exwave-deploy-${{ inputs.game }}-${{ github.ref }}
       cancel-in-progress: false
     defaults:
       run:
         shell: bash
     env:
       # The tools, each with its checksum. To update them, see README.md.
-      CLI_URL: https://github.com/exwave-nexus/exwave-cli/releases/download/v0.10.0/exwave-linux-x64
-      CLI_SHA256: b701426c04ff8a07d788c45e98297b17c574f8ba226b24ac585c87a481219d4d
+      CLI_URL: https://github.com/exwave-nexus/exwave-cli/releases/download/v0.15.0/exwave-linux-x64
+      CLI_SHA256: 8b8981841f8f96cd44764c7a21d66167e287cc283ef849df271a60a504dd0e11
       EDGE_RUNTIME_URL: https://github.com/exwave-nexus/deploy/releases/download/edge-runtime-1.80.0/edge-runtime-1.80.0-linux-x64.zst
       EDGE_RUNTIME_SHA256: dfbb0138f49b1240f17b4421ebd925dfa8a2b6236fde0f203f9123ec34e72a29
       BUN_VERSION: 1.3.13 # when package.json names no version
     steps:
-      - name: Get the code
+      # Only in this repository: Exwave has nothing to do with its tests.
+      - name: Get the test projects
+        if: github.repository == 'exwave-nexus/deploy'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Start the stand-in for Exwave
+        if: github.repository == 'exwave-nexus/deploy'
+        run: tests/start-fake-api.sh
 
-      - name: Get the Exwave tools
+      - name: Get the Exwave CLI
         run: |
           if [ "$(uname -s)-$(uname -m)" != Linux-x86_64 ]; then
             echo "::error::This workflow needs a Linux x64 runner."
@@ -70,18 +77,35 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/exwave/bin"
           cd "$RUNNER_TEMP/exwave"
-          curl -fsSL --retry 3 "$CLI_URL" -o bin/exwave &
-          cli=$!
+          curl -fsSL --retry 3 "$CLI_URL" -o bin/exwave
+          sha256sum --check --strict --quiet <<< "$CLI_SHA256  bin/exwave"
+          chmod +x bin/exwave
+
+      # Before anything else: most branches deploy nothing, and a paused environment stops here.
+      - name: Ask Exwave which environment follows this branch
+        id: branch
+        env:
+          GAME: ${{ inputs.game }}
+        run: '"$RUNNER_TEMP/exwave/bin/exwave" ci start --game "$GAME"'
+
+      - name: Get the code
+        if: steps.branch.outputs.environment != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get edge-runtime
+        if: steps.branch.outputs.environment != ''
+        run: |
+          cd "$RUNNER_TEMP/exwave"
           curl -fsSL --retry 3 "$EDGE_RUNTIME_URL" -o edge-runtime.zst
-          wait "$cli"
-          sha256sum --check --strict --quiet <<< "$CLI_SHA256  bin/exwave
-          $EDGE_RUNTIME_SHA256  edge-runtime.zst"
+          sha256sum --check --strict --quiet <<< "$EDGE_RUNTIME_SHA256  edge-runtime.zst"
           zstd -dq --long=27 --rm edge-runtime.zst -o edge-runtime
-          chmod +x bin/exwave edge-runtime
+          chmod +x edge-runtime
 
       # The small runner has Node.js and npm only.
       - name: Get the package manager
-        if: contains(inputs.install, 'bun') || contains(inputs.build, 'bun') || contains(inputs.install, 'pnpm') || contains(inputs.build, 'pnpm') || contains(inputs.install, 'yarn') || contains(inputs.build, 'yarn')
+        if: steps.branch.outputs.environment != '' && (contains(inputs.install, 'bun') || contains(inputs.build, 'bun') || contains(inputs.install, 'pnpm') || contains(inputs.build, 'pnpm') || contains(inputs.install, 'yarn') || contains(inputs.build, 'yarn'))
         working-directory: ${{ inputs.directory || '.' }}
         env:
           COMMANDS: ${{ inputs.install }} ${{ inputs.build }}
@@ -114,24 +138,24 @@ jobs:
 
       # The project's own commands do not need the signed message, so they do not get it.
       - name: Install the packages
-        if: inputs.install != ''
+        if: steps.branch.outputs.environment != '' && inputs.install != ''
         working-directory: ${{ inputs.directory || '.' }}
         env:
           COMMAND: ${{ inputs.install }}
         run: env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN bash -eo pipefail -c "$COMMAND"
 
       - name: Run the build command
-        if: inputs.build != ''
+        if: steps.branch.outputs.environment != '' && inputs.build != ''
         working-directory: ${{ inputs.directory || '.' }}
         env:
           COMMAND: ${{ inputs.build }}
         run: env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN bash -eo pipefail -c "$COMMAND"
 
-      - name: Build and deploy the functions
-        working-directory: ${{ inputs.directory || '.' }}
+      - name: Build and deploy
+        if: steps.branch.outputs.environment != ''
+        working-directory: ${{ inputs.project || '.' }}
         env:
           GAME: ${{ inputs.game }}
-          FUNCTIONS: ${{ inputs.functions || 'functions' }}
         run: |
           export EXWAVE_EDGE_RUNTIME_BIN="$RUNNER_TEMP/exwave/edge-runtime"
-          "$RUNNER_TEMP/exwave/bin/exwave" functions deploy --game "$GAME" --folder "$GITHUB_WORKSPACE/$FUNCTIONS"
+          "$RUNNER_TEMP/exwave/bin/exwave" ci deploy --game "$GAME"

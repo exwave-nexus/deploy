@@ -1,4 +1,4 @@
-# Runs the real workflow on three projects, against a stand-in for Exwave.
+# Runs the real workflow on four projects, against a stand-in for Exwave.
 name: Test
 on:
   push:
@@ -8,25 +8,30 @@ permissions:
   contents: read
   id-token: write
 jobs:
+  # Functions, and files whose version is in the lock file.
   small:
-    uses: ./.github/workflows/functions.yml
+    uses: ./.github/workflows/deploy.yml
     with:
       game: 11111111-1111-4111-8111-111111111111
-      functions: tests/small/functions
-      build: tests/start-fake-api.sh
+      project: tests/small
+      build: tests/no-token.sh
   monorepo:
-    uses: ./.github/workflows/functions.yml
+    uses: ./.github/workflows/deploy.yml
     with:
       game: 22222222-2222-4222-8222-222222222222
-      functions: tests/monorepo/apps/backend/functions
+      project: tests/monorepo/apps/backend
       directory: tests/monorepo/apps/backend
       install: bun install --frozen-lockfile
-      build: ../../../start-fake-api.sh
   pnpm:
-    uses: ./.github/workflows/functions.yml
+    uses: ./.github/workflows/deploy.yml
     with:
       game: 33333333-3333-4333-8333-333333333333
-      functions: tests/pnpm/functions
+      project: tests/pnpm
       directory: tests/pnpm
       install: pnpm install --frozen-lockfile
-      build: ../start-fake-api.sh
+  # No environment follows the branch: green, and nothing after the question.
+  not-followed:
+    uses: ./.github/workflows/deploy.yml
+    with:
+      game: 44444444-4444-4444-8444-444444444444
+      install: exit 1
