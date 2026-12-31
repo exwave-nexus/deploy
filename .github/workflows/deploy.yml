@@ -53,8 +53,8 @@ jobs:
         shell: bash
     env:
       # The tools, each with its checksum. To update them, see README.md.
-      # Not released yet: `scripts/use-cli.sh 0.13.0` writes the checksum. Until then every run stops here.
-      CLI_URL: https://github.com/exwave-nexus/exwave-cli/releases/download/v0.13.0/exwave-linux-x64
+      # Not released yet: `scripts/use-cli.sh 0.14.0` writes the checksum. Until then every run stops here.
+      CLI_URL: https://github.com/exwave-nexus/exwave-cli/releases/download/v0.14.0/exwave-linux-x64
       CLI_SHA256: "0000000000000000000000000000000000000000000000000000000000000000"
       EDGE_RUNTIME_URL: https://github.com/exwave-nexus/deploy/releases/download/edge-runtime-1.80.0/edge-runtime-1.80.0-linux-x64.zst
       EDGE_RUNTIME_SHA256: dfbb0138f49b1240f17b4421ebd925dfa8a2b6236fde0f203f9123ec34e72a29

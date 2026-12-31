@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Points the workflow at a release of the Exwave CLI: scripts/use-cli.sh 0.13.0
+# Points the workflow at a release of the Exwave CLI: scripts/use-cli.sh 0.14.0
 set -euo pipefail
 version="${1:?Usage: scripts/use-cli.sh <version>}"
 release="https://github.com/exwave-nexus/exwave-cli/releases/download/v$version"
