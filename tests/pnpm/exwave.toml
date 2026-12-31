@@ -1,0 +1,4 @@
+game = "pnpm"
+
+[functions]
+folder = "functions"

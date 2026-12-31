@@ -1,11 +1,11 @@
-// A stand-in for the Functions API: checks GitHub's signed message as Exwave does, keeps
-// the digests, and answers 409 when a file named "paused" exists. Never talks to Exwave.
+// A stand-in for Exwave: checks GitHub's signed message as Exwave does, says that "dev"
+// follows this branch (except for the game 4444…), and takes functions and files.
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 
 const issuer = "https://token.actions.githubusercontent.com";
 const { keys } = await (await fetch(`${issuer}/.well-known/jwks`)).json();
+const DEV = "de000000-0000-4000-8000-000000000000";
 const live = new Map([["gone", "sha256:gone"]]);
 
 function refuse(token) {
@@ -33,7 +33,23 @@ createServer((req, res) => {
       why = e.message;
     }
     if (why) return console.log("refused:", why), error(401, "invalid_token");
-    if (existsSync(`${process.env.RUNNER_TEMP}/paused`)) return error(409, "github_deploys_paused");
+    const [, , , platform, area, ...rest] = req.url.split("?")[0].split("/");
+    if (area === "github") {
+      if (rest.join("/") === "runs/finish") return res.writeHead(204).end();
+      return answer(200, { environment: platform.startsWith("4444") ? null : { name: "dev", platform_id: DEV }, followed_branches: ["main"] });
+    }
+    // Everything goes to the environment that this server named, not to the game.
+    if (platform !== DEV) return error(404, "platform_not_found");
+    if (area === "assets") {
+      if (rest[0] === "storage") return answer(200, { location: "eu", access_mode: "read_write", quota_bytes: 1, used_bytes: 0 });
+      const body = JSON.parse(Buffer.concat(chunks));
+      if (body.commit_version !== 7) return error(400, "commit_version");
+      if (rest.at(-1) === "preview") {
+        const files = { total: 1, added: 1, changed: 0, removed: 0 };
+        return answer(200, { environment: "dev", changed: true, version: 7, live: null, files, to_send: { files: 0, bytes: 0 }, access: [], undoes: [], kept_live: null, warnings: [] });
+      }
+      return rest.join("/") === "deployments" ? answer(201, { id: "d", version: body.version }) : answer(200, { number: 7 });
+    }
     if (req.method === "GET") {
       return answer(200, { data: [...live].map(([name, digest]) => ({ name, active_deployment: { id: name, version: 1, digest } })), next_cursor: null });
     }
