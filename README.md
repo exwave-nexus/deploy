@@ -1,6 +1,6 @@
 # Exwave deploy
 
-A GitHub Actions workflow that deploys the [functions](https://www.exwave.net/docs/functions/) and the files of a game each time you push. Each environment of the game follows one branch: for example, `dev` follows `dev` and production follows `main`.
+A GitHub Actions workflow that deploys the settings, the [functions](https://www.exwave.net/docs/functions/) and the files of a game each time you push. Each environment of the game follows one branch: for example, `dev` follows `dev` and production follows `main`.
 
 ## Set it up
 
@@ -52,11 +52,13 @@ permissions:
 1. It asks Exwave which environment follows the branch. If there is none, the run ends there, green.
 2. It gets the code and runs your commands.
 3. It compares the files with the live ones, and builds all the functions. If something fails here, nothing changes in Exwave.
-4. It sends the functions that are different from the live version, then makes the files live.
+4. It applies the settings in `exwave.toml`, if there are any. Then it sends the functions that are different from the live version, and makes the files live.
 
 If the run fails during step 4, start it again: it finishes the job.
 
-It never deletes a function. When a live function is not in the repository, the run shows a warning. It never deploys a game server.
+When `exwave.toml` has settings, step 4 compares the files after it applies them, because a file can be open to a new player group.
+
+It never deletes a function or a setting. When a live function is not in the repository, the run shows a warning. It never deploys a game server.
 
 It does not download Git LFS files. It takes them from the version in `exwave-assets.lock`, and stops when that version has other files.
 
