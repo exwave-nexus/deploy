@@ -36,6 +36,10 @@ createServer((req, res) => {
     const [, , , platform, area, ...rest] = req.url.split("?")[0].split("/");
     if (area === "github") {
       if (rest.join("/") === "runs/finish") return res.writeHead(204).end();
+      if (rest.join("/") === "runs/settings") {
+        const sections = Object.keys(JSON.parse(Buffer.concat(chunks)));
+        return answer(200, { changes: sections.map((section) => ({ section, text: `Apply [${section}]` })), notices: [], failures: [], waiting_for: null });
+      }
       return answer(200, { environment: platform.startsWith("4444") ? null : { name: "dev", platform_id: DEV }, followed_branches: ["main"] });
     }
     // Everything goes to the environment that this server named, not to the game.

@@ -5,3 +5,6 @@ folder = "functions"
 
 [assets]
 folders = ["Art"]
+
+[logs]
+client_logs = true
