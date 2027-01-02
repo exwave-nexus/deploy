@@ -58,6 +58,8 @@ If the run fails during step 4, start it again: it finishes the job.
 
 When `exwave.toml` has settings, step 4 compares the files after it applies them, because a file can be open to a new player group.
 
+The variables that the file sets reach the functions after the upload, so a new function runs for a few seconds without the variables of its own sheet. Exwave stores hidden values, never the file: when one is missing, the run stops before the functions and names it.
+
 It never deletes a function or a setting. When a live function is not in the repository, the run shows a warning. It never deploys a game server.
 
 It does not download Git LFS files. It takes them from the version in `exwave-assets.lock`, and stops when that version has other files.
